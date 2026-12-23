@@ -1,0 +1,100 @@
+// Abyte Ledger — Prisma schema (SQLite)
+// Monetary values are stored as INTEGER minor units (paisa) via BigInt.
+// Accounting dates are stored as ISO date-only strings (YYYY-MM-DD) to avoid timezone drift.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "sqlite"
+}
+
+model Party {
+  id                  String        @id
+  partyCode           String        @unique
+  name                String
+  accountType         String
+  phone               String?
+  email               String?
+  address             String?
+  openingBalanceMinor BigInt        @default(0)
+  openingBalanceType  String        @default("DEBIT")
+  openingBalanceDate  String?
+  notes               String?
+  status              String        @default("ACTIVE")
+  createdAt           DateTime      @default(now())
+  updatedAt           DateTime      @updatedAt
+  transactions        Transaction[]
+
+  @@index([name])
+  @@index([status])
+  @@index([accountType])
+  @@index([status, accountType])
+}
+
+model Transaction {
+  id                String    @id
+  transactionNumber String    @unique
+  partyId           String
+  transactionDate   String
+  transactionType   String
+  amountMinor       BigInt
+  description       String
+  narration         String?
+  referenceNumber   String?
+  paymentMethod     String?
+  notes             String?
+  idempotencyKey    String    @unique
+  createdAt         DateTime  @default(now())
+  updatedAt         DateTime  @updatedAt
+  deletedAt         DateTime?
+  party             Party     @relation(fields: [partyId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([partyId])
+  @@index([transactionDate])
+  @@index([transactionType])
+  @@index([deletedAt])
+  @@index([paymentMethod])
+  @@index([partyId, transactionDate])
+  @@index([deletedAt, transactionDate])
+  @@index([deletedAt, transactionType, transactionDate])
+  @@index([createdAt])
+}
+
+model Settings {
+  id                      String   @id @default("singleton")
+  companyName             String   @default("Abyte Ledger")
+  companyLogo             String?
+  phone                   String?
+  email                   String?
+  address                 String?
+  currency                String   @default("PKR")
+  currencySymbol          String   @default("Rs.")
+  dateFormat              String   @default("DD-MM-YYYY")
+  timezone                String   @default("Asia/Karachi")
+  financialYearStartMonth Int      @default(7)
+  theme                   String   @default("SYSTEM")
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+}
+
+model ChangeHistory {
+  id           String   @id
+  entityType   String
+  entityId     String
+  action       String
+  previousData String?
+  newData      String?
+  createdAt    DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([createdAt])
+}
+
+model Sequence {
+  name         String   @id
+  currentValue Int
+  updatedAt    DateTime @updatedAt
+}
